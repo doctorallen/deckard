@@ -56,7 +56,8 @@ import {
  * It took the place of Capture, which asked for one line and wrote it into
  * today's note. The editor's Note row keeps that: with no note open, the
  * task goes into today's note, made from its template when it is missing,
- * after its last list item or text, and the title says so before anything
+ * under its title's own lines and above every other heading, and the title
+ * says so before anything
  * is written. A message says where it went once it is, as Capture's did.
  */
 
@@ -415,9 +416,9 @@ async function writeHere(
 }
 
 /**
- * Writes the task's `line` into today's note, another note, under a
- * heading, or into a hub, under its Tasks heading when it has one, and
- * says where it went, with Open. Today's note is made from its template
+ * Writes the task's `line` into today's note, at its top, another note,
+ * under a heading, or into a hub, under its Tasks heading when it has one,
+ * and says where it went, with Open. Today's note is made from its template
  * when it is missing, in the folder of the note being edited or the one
  * chosen.
  */
@@ -444,7 +445,8 @@ async function writeElsewhere(
     }
     return undefined;
   }
-  const result = await captures.captureToNote(uri, line);
+  // Today's note takes it at its top, where no later heading's tags reach it.
+  const result = filePath === undefined ? await captures.captureToDay(uri, line) : await captures.captureToNote(uri, line);
   announce(result, line);
   return result.kind === 'added' ? line : undefined;
 }

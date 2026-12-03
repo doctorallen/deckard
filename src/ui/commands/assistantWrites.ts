@@ -20,7 +20,7 @@ function readDefaultStatusReading(): DraftStatusReading {
 import { readTaskMetadataFormat } from './taskActions';
 import { WorkspaceWriteHistory } from './workspaceWrites';
 import { reportError } from '../../shared/timing';
-import { formatCaptureLine, getCaptureInsertion } from '../../domain/capture/captureLines';
+import { formatCaptureLine, placeCapture } from '../../domain/capture/captureLines';
 import { WorkspaceIndex } from '../../domain/model';
 import { TaskMetadataFormat } from '../../domain/markdown/taskFields';
 import { CompletionWrite } from '../../domain/markdown/taskLineEdits';
@@ -204,7 +204,8 @@ export async function addTask(
   const { uri } = target;
   const document = await vscode.workspace.openTextDocument(uri);
   const line = addedTaskLine(input.text);
-  const insertion = getCaptureInsertion(document.getText(), line);
+  // Today's note takes it at its top, where no later heading's tags reach it.
+  const insertion = placeCapture(document.getText(), line, input.note ? undefined : 'day');
   const edit = new vscode.WorkspaceEdit();
   edit.insert(uri, new vscode.Position(insertion.line, insertion.character), insertion.text);
   const written = await history.write(edit, {

@@ -6,6 +6,7 @@ import {
   findSameSection,
   formatCaptureLine,
   getCaptureInsertion,
+  getDayCaptureInsertion,
   writeCapture,
 } from '../domain/capture/captureLines';
 
@@ -24,6 +25,12 @@ function capture(content: string, heading?: string): { content: string; taskLine
     ? parseMarkdown('day.md', content).sections.find((entry) => entry.heading === heading)
     : undefined;
   const insertion = getCaptureInsertion(content, '- [ ] New', section);
+  return { content: applyInsertion(content, insertion), taskLine: insertion.taskLine };
+}
+
+/** A day's note once a task is added at its top. */
+function captureToDay(content: string): { content: string; taskLine: number } {
+  const insertion = getDayCaptureInsertion(content, '- [ ] New');
   return { content: applyInsertion(content, insertion), taskLine: insertion.taskLine };
 }
 
@@ -57,6 +64,56 @@ suite('Quick capture', () => {
       '\r\n- [ ] New\r\n',
       'the note keeps its line endings',
     );
+  });
+
+  test("adds a task to a day's note under its title, above every other heading", () => {
+    assert.deepStrictEqual(captureToDay('# 2026-12-03\n\n## Atlas sync #project/atlas\n\n- Notes\n'), {
+      content: '# 2026-12-03\n\n- [ ] New\n\n## Atlas sync #project/atlas\n\n- Notes\n',
+      taskLine: 2,
+    });
+    assert.deepStrictEqual(
+      captureToDay('# D\n\n- [ ] One\n\n## Top three\n\n- [ ] Two\n\n## Sync #atlas\n'),
+      { content: '# D\n\n- [ ] One\n- [ ] New\n\n## Top three\n\n- [ ] Two\n\n## Sync #atlas\n', taskLine: 3 },
+      "after the title's last list item",
+    );
+    assert.deepStrictEqual(
+      captureToDay('# D\nA plan for the day.\n## Sync #atlas\nText'),
+      { content: '# D\nA plan for the day.\n\n- [ ] New\n## Sync #atlas\nText', taskLine: 3 },
+      "after a blank line below the title's last text",
+    );
+    assert.deepStrictEqual(
+      captureToDay('# D\n\n```\n## Not a heading\n```\n\n## Sync #atlas\n'),
+      { content: '# D\n\n```\n## Not a heading\n```\n\n- [ ] New\n\n## Sync #atlas\n', taskLine: 6 },
+      'a heading in a code block ends nothing',
+    );
+    assert.strictEqual(
+      getDayCaptureInsertion('# D\r\n\r\n## Sync\r\n', '- [ ] New').text,
+      '\r\n- [ ] New\r\n',
+      'the note keeps its line endings',
+    );
+  });
+
+  test("adds a task to a day's note with no title above its first heading", () => {
+    assert.deepStrictEqual(captureToDay('## Sync #atlas\n- Notes\n'), {
+      content: '- [ ] New\n\n## Sync #atlas\n- Notes\n',
+      taskLine: 0,
+    });
+    assert.deepStrictEqual(
+      captureToDay('---\ntype: day\n---\n\n## Sync #atlas\n'),
+      { content: '---\ntype: day\n---\n\n- [ ] New\n\n## Sync #atlas\n', taskLine: 4 },
+      'below front matter',
+    );
+    assert.deepStrictEqual(
+      captureToDay('- [ ] One\n\n## Sync #atlas\n'),
+      { content: '- [ ] One\n- [ ] New\n\n## Sync #atlas\n', taskLine: 1 },
+      'after the list written above it',
+    );
+  });
+
+  test("adds a task to a day's note with no other heading after its last text", () => {
+    assert.deepStrictEqual(captureToDay('# 2026-12-03\n\n'), { content: '# 2026-12-03\n\n- [ ] New\n\n', taskLine: 2 });
+    assert.deepStrictEqual(captureToDay('- [ ] One'), { content: '- [ ] One\n- [ ] New', taskLine: 1 });
+    assert.deepStrictEqual(captureToDay(''), { content: '- [ ] New\n', taskLine: 0 });
   });
 
   test('adds a task at the end of a chosen heading', () => {

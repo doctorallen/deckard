@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## 2.21.1 - 2026-12-03
+
+### Highlights
+
+- **A task added to today's note goes under its date heading**, above the day's other headings, and no longer takes their tags.
+
+### Fixed
+
+- **A task added to today's note no longer takes a later heading's
+  tags.** A task added from the Task board, Add Task with no note open,
+  Find's **Add to today's note**, Home's Quick add, a next action, and the
+  assistant went after the note's last text, and so under whatever heading
+  the day had reached, with that heading's tags. It now goes at the top:
+  under the date heading's own lines, above every other heading. A
+  question asked from Find does the same when the note has no
+  **Questions** heading.
+
 ## 2.21.0 - 2026-11-24
 
 ### Highlights

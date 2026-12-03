@@ -3,8 +3,9 @@ import { MessageAction, noteName, reportFailure } from './notify';
 
 import {
   CaptureLineOptions,
+  CapturePlace,
   formatCaptureLine,
-  getCaptureInsertion,
+  placeCapture,
   writeCapture,
 } from '../../domain/capture/captureLines';
 import { readDateOptions } from './datePrompt';
@@ -30,7 +31,7 @@ export function createCaptureNotes(indexer: Pick<IndexReader, 'parse'>): Capture
     uriOf: (filePath) => resolveSourceUri(filePath),
     sectionsOf: async (uri) =>
       indexer.parse(uri, (await vscode.workspace.openTextDocument(uri)).getText()).sections,
-    append: (uri, line, section) => appendCapture(uri, line, section),
+    append: (uri, line, place) => appendCapture(uri, line, place),
   };
 }
 
@@ -57,16 +58,18 @@ export function formatCapture(text: string, now: number): string {
 
 /**
  * Adds a line to a note through the editor's copy of it, so an open note keeps
- * its unsaved changes, and saves it without showing it. Returns the line the
- * task is on, or undefined when the edit was refused.
+ * its unsaved changes, and saves it without showing it: under a section's
+ * own lines, at the top of a day's note for `'day'`, else after the note's
+ * last list item or text. Returns the line the task is on, or undefined
+ * when the edit was refused.
  */
 export async function appendCapture(
   uri: vscode.Uri,
   line: string,
-  section?: Pick<Section, 'startLine' | 'endLine'>,
+  place?: CapturePlace,
 ): Promise<number | undefined> {
   const document = await vscode.workspace.openTextDocument(uri);
-  const insertion = getCaptureInsertion(document.getText(), line, section);
+  const insertion = placeCapture(document.getText(), line, place);
   const edit = new vscode.WorkspaceEdit();
   edit.insert(
     uri,
@@ -81,8 +84,9 @@ export async function appendCapture(
 }
 
 /**
- * Adds a task to today's daily note, creating the note when needed, and says
- * where it went. Returns whether it was added. Find's Add row, Home's Quick
+ * Adds a task to today's daily note, creating the note when needed, under
+ * its title's own lines and above every other heading, and says where it
+ * went. Returns whether it was added. Find's Add row, Home's Quick
  * add, and a next action write through this.
  */
 export async function captureToToday(
@@ -94,7 +98,7 @@ export async function captureToToday(
     return false;
   }
   const uri = await ensureDailyNote(folder);
-  const taskLine = await appendCapture(uri, line);
+  const taskLine = await appendCapture(uri, line, 'day');
   announce(taskLine === undefined ? { kind: 'refused', uri } : { kind: 'added', uri, taskLine }, line);
   return taskLine !== undefined;
 }

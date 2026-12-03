@@ -17,7 +17,7 @@ import { getFileName, getFolder } from '../../shared/paths';
 export type TaskTarget =
   /** The note in the active editor, at the cursor. */
   | { kind: 'here'; path: string }
-  /** Today's daily note, made from its template when it is missing. */
+  /** Today's daily note, made from its template when it is missing, above its first heading that is no title. */
   | { kind: 'today'; path: string }
   /** Another note, after its last list item or text. */
   | { kind: 'note'; path: string }

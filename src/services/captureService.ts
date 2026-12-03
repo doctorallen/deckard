@@ -1,8 +1,9 @@
-import { findSameSection } from '../domain/capture/captureLines';
+import { type CapturePlace, findSameSection } from '../domain/capture/captureLines';
 import type { PinnedNote, Section, WorkspaceIndex } from '../domain/model';
 
 /**
- * Writing a new task into a note: at its end, or under a chosen heading.
+ * Writing a new task into a note: at its end, at the top of the day's
+ * note, or under a chosen heading.
  *
  * Add Task asks, and presents what CaptureService returns; which heading
  * the task goes under once the note has changed, and which heading is
@@ -17,10 +18,10 @@ export interface CaptureNotes<U> {
   sectionsOf(uri: U): PromiseLike<readonly Section[]>;
   /**
    * Adds `line` to the note, under the section's own lines when one is
-   * given, and saves it. The zero-based line the task is on, or undefined
-   * when the edit was refused.
+   * given and at the top of a day's note for `'day'`, and saves it. The
+   * zero-based line the task is on, or undefined when the edit was refused.
    */
-  append(uri: U, line: string, section?: Pick<Section, 'startLine' | 'endLine'>): PromiseLike<number | undefined>;
+  append(uri: U, line: string, place?: CapturePlace): PromiseLike<number | undefined>;
 }
 
 /** What CaptureService reads and writes through. */
@@ -50,9 +51,23 @@ export class CaptureService<U> {
   /** Reads the index and writes the notes and the recent headings through `options`. */
   public constructor(private readonly options: CaptureServiceOptions<U>) {}
 
-  /** Adds `line` to the note at `noteUri`, such as today's, after its last list item or text. */
+  /** Adds `line` to the note at `noteUri`, after its last list item or text. */
   public async captureToNote(noteUri: U, line: string): Promise<CaptureResult<U>> {
-    const taskLine = await this.options.notes.append(noteUri, line);
+    return this.capture(noteUri, line);
+  }
+
+  /**
+   * Adds `line` to the day's note at `noteUri`, such as today's: under its
+   * title's own lines, above every other heading, so the task takes no
+   * tags from a heading written later in the day.
+   */
+  public async captureToDay(noteUri: U, line: string): Promise<CaptureResult<U>> {
+    return this.capture(noteUri, line, 'day');
+  }
+
+  /** Adds `line` to a note at `place`, and says whether its editor took it. */
+  private async capture(noteUri: U, line: string, place?: CapturePlace): Promise<CaptureResult<U>> {
+    const taskLine = await this.options.notes.append(noteUri, line, place);
     return taskLine === undefined ? { kind: 'refused', uri: noteUri } : { kind: 'added', uri: noteUri, taskLine };
   }
 

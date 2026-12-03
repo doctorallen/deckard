@@ -1,6 +1,14 @@
 import { readCaptureText } from '../markdown/captureWords';
 import { DatePhraseOptions } from '../markdown/dates';
-import { isTaskLineOf, STATUS_CHARACTER, STATUS_MARKS, TaskLineShape } from '../markdown/lineShapes';
+import { findFrontmatterEnd } from '../markdown/frontmatter';
+import {
+  findFencedLines,
+  isTaskLineOf,
+  readHeading,
+  STATUS_CHARACTER,
+  STATUS_MARKS,
+  TaskLineShape,
+} from '../markdown/lineShapes';
 import { Section } from '../model';
 import { TaskMetadataFormat } from '../markdown/taskFields';
 
@@ -104,6 +112,47 @@ export function getCaptureInsertion(
     text: `${eol}${gap}${line}`,
     taskLine,
   };
+}
+
+/**
+ * Where in a note a captured line goes: under a section's own lines, at the
+ * top of a day's note ({@link getDayCaptureInsertion}), or, with neither,
+ * after the note's last list item or text.
+ */
+export type CapturePlace = Pick<Section, 'startLine' | 'endLine'> | 'day';
+
+/** Places a captured line in a note as `place` says. */
+export function placeCapture(content: string, line: string, place?: CapturePlace): CaptureInsertion {
+  return place === 'day' ? getDayCaptureInsertion(content, line) : getCaptureInsertion(content, line, place);
+}
+
+/**
+ * Places a captured line at the top of a day's note: after the last list
+ * item or text of its title's own lines, above every other heading, so the
+ * task takes no tags from a heading written later in the day. In a note
+ * whose first heading is no title, above that heading, below any front
+ * matter; in one with no heading, after its last list item or text.
+ */
+export function getDayCaptureInsertion(content: string, line: string): CaptureInsertion {
+  const eol = content.includes('\r\n') ? '\r\n' : '\n';
+  const lines = content.split(/\r?\n/);
+  const frontmatterEnd = findFrontmatterEnd(lines) ?? -1;
+  const fenced = findFencedLines(lines);
+  const headings = lines.flatMap((text, at) => {
+    const heading = at > frontmatterEnd && !fenced.has(at) ? readHeading(text) : undefined;
+    return heading ? [{ line: at, level: heading.level }] : [];
+  });
+  const titled = headings[0]?.level === 1;
+  const next = titled ? headings[1] : headings[0];
+  if (!next) {
+    return getCaptureInsertion(content, line);
+  }
+  const first = titled ? headings[0].line : frontmatterEnd + 1;
+  if (lines.slice(first, next.line).some((text) => text.trim() !== '')) {
+    return getCaptureInsertion(content, line, { startLine: first + 1, endLine: next.line });
+  }
+  // Nothing is written above the first heading: the task goes there, a blank line below it.
+  return { line: next.line, character: 0, text: `${line}${eol}${eol}`, taskLine: next.line };
 }
 
 /**
