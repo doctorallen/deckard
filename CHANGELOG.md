@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 2.21.1 - 2026-12-03
+
+### Highlights
+
+- **A task added to today's note goes under its date heading**, above the day's other headings, and no longer takes their tags.
+
 ### Fixed
 
 - **A task added to today's note no longer takes a later heading's
