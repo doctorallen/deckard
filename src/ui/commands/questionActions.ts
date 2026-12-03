@@ -250,8 +250,8 @@ async function pickQuestion(index: WorkspaceIndex): Promise<Question | undefined
 
 /**
  * Find's Ask it: adds a question to today's note, creating the note when
- * needed, under its Questions heading when it has one, else after its last
- * list, as Add Task places a task, and says where it went.
+ * needed, under its Questions heading when it has one, else at its top,
+ * as Add Task places a task, and says where it went.
  */
 export async function askToToday(indexer: Pick<IndexReader, 'parse'>, line: string): Promise<boolean> {
   const folder = await chooseTargetFolder();
@@ -263,7 +263,7 @@ export async function askToToday(indexer: Pick<IndexReader, 'parse'>, line: stri
   const place = indexer
     .parse(uri, document.getText())
     .sections.find((section) => !section.isInline && /^questions$/i.test(stripTags(section.heading).trim()));
-  const taskLine = await appendCapture(uri, line, place);
+  const taskLine = await appendCapture(uri, line, place ?? 'day');
   announce(taskLine === undefined ? { kind: 'refused', uri } : { kind: 'added', uri, taskLine }, line);
   return taskLine !== undefined;
 }

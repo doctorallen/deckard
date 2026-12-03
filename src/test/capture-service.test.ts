@@ -1,6 +1,6 @@
 import * as assert from 'assert';
 
-import { getCaptureInsertion } from '../domain/capture/captureLines';
+import { CapturePlace, placeCapture } from '../domain/capture/captureLines';
 import { buildWorkspaceIndex } from '../domain/index/indexState';
 import { parseMarkdown } from '../domain/markdown/parser';
 import { PinnedNote, Section, WorkspaceIndex } from '../domain/model';
@@ -25,13 +25,13 @@ class FakeNotes implements CaptureNotes<string> {
   public async append(
     uri: string,
     line: string,
-    section?: Pick<Section, 'startLine' | 'endLine'>,
+    place?: CapturePlace,
   ): Promise<number | undefined> {
     if (this.refuse) {
       return undefined;
     }
     const content = this.texts.get(uri) ?? '';
-    const insertion = getCaptureInsertion(content, line, section);
+    const insertion = placeCapture(content, line, place);
     const lines = content.split('\n');
     const offset =
       lines.slice(0, insertion.line).reduce((total, each) => total + each.length + 1, 0) + insertion.character;
@@ -74,6 +74,25 @@ suite('CaptureService', () => {
       taskLine: 2,
     });
     assert.strictEqual(notes.texts.get('daily/2026-09-25.md'), '# 2026-09-25\n\n- [ ] Call Ren\n');
+    assert.deepStrictEqual(events, [], 'no heading to remember');
+  });
+
+  test("a day's note: the line is added under its title, above a heading with a tag", async () => {
+    const notes = new FakeNotes({ 'daily/2026-12-03.md': '# 2026-12-03\n\n## Atlas sync #project/atlas\n- Notes\n' });
+    const { captures, events } = service(indexOf({}), notes);
+
+    assert.deepStrictEqual(await captures.captureToDay('daily/2026-12-03.md', '- [ ] Call Ren'), {
+      kind: 'added',
+      uri: 'daily/2026-12-03.md',
+      taskLine: 2,
+    });
+    const written = notes.texts.get('daily/2026-12-03.md')!;
+    assert.strictEqual(written, '# 2026-12-03\n\n- [ ] Call Ren\n\n## Atlas sync #project/atlas\n- Notes\n');
+    assert.deepStrictEqual(
+      parseMarkdown('daily/2026-12-03.md', written).tasks.map((task) => task.tags),
+      [[]],
+      "the task takes none of the later heading's tags",
+    );
     assert.deepStrictEqual(events, [], 'no heading to remember');
   });
 
